@@ -5,6 +5,9 @@ import LazyDockCore
 extension DockModel {
     func icon(for item: DockItem) -> NSImage {
         if item.kind == .trash { return Trash.icon(full: snapshot.trashFull) }
+        if item.path.isEmpty {
+            return NSImage(systemSymbolName: "macwindow", accessibilityDescription: item.name) ?? NSImage()
+        }
         if let cached = icons[item.path] { return cached }
         let image = NSWorkspace.shared.icon(forFile: item.path)
         icons[item.path] = image
@@ -23,7 +26,7 @@ extension DockModel {
         case .trash:
             Trash.open()
         case .minimizedWindow:
-            focus(windowID: String(item.id.dropFirst("min:".count)))
+            if let tile = minimizedRefs[item.id] { AXBridge.press(tile) }
         case .folder:
             if modifiers.contains(.command) { reveal(item) } else { NSWorkspace.shared.open(item.url) }
         case .app:

@@ -35,7 +35,12 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
 </plist>
 PLIST
 
-codesign --force --sign - "$app"
+# Sign with a stable identity when one exists, so macOS keeps the Accessibility permission
+# across rebuilds (an ad-hoc signature changes every build and resets it).
+# Override with LAZYDOCK_SIGN_IDENTITY="<name>" or "-" for ad-hoc.
+identity=${LAZYDOCK_SIGN_IDENTITY:-$(security find-identity -v -p codesigning | awk -F'"' 'NR==1 && /"/ {print $2}')}
+codesign --force --sign "${identity:--}" "$app"
+echo "signed with: ${identity:-ad-hoc}"
 echo "built: $app"
 
 if [[ ${1:-} == "--install" ]]; then

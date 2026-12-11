@@ -1,4 +1,5 @@
 import AppKit
+import LazyDockCore
 import SwiftUI
 
 /// The floating, borderless dock window. It sits at the Dock's own window level,
@@ -78,5 +79,77 @@ final class DragAreaView: NSView {
             : NSRect(x: bounds.midX - 2, y: bounds.midY - 10, width: 4, height: 20)
         NSColor.white.withAlphaComponent(0.55).setFill()
         NSBezierPath(roundedRect: bar, xRadius: 2, yRadius: 2).fill()
+    }
+}
+
+/// Invisible handle on one corner of the dock. Drag it out to grow the dock, in to shrink it,
+/// like resizing any window; the opposite corner stays put.
+struct ResizeHandle: NSViewRepresentable {
+    let corner: DockCorner
+    let model: DockModel
+
+    func makeNSView(context: Context) -> ResizeHandleView { ResizeHandleView(corner: corner, model: model) }
+
+    func updateNSView(_ view: ResizeHandleView, context: Context) {}
+}
+
+final class ResizeHandleView: NSView {
+    private let corner: DockCorner
+    private weak var model: DockModel?
+    private var startMouse: NSPoint = .zero
+    private var startIconSize: Double = 0
+    private var startWindowSize: CGSize = .zero
+
+    init(corner: DockCorner, model: DockModel) {
+        self.corner = corner
+        self.model = model
+        super.init(frame: .zero)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("ResizeHandleView is built in code only") }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: cursor)
+    }
+
+    private var cursor: NSCursor {
+        guard #available(macOS 15, *) else { return .crosshair }
+        let position: NSCursor.FrameResizePosition = switch corner {
+        case .topLeft: .topLeft
+        case .topRight: .topRight
+        case .bottomLeft: .bottomLeft
+        case .bottomRight: .bottomRight
+        }
+        return NSCursor.frameResize(position: position, directions: .all)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        guard let model, let window else { return }
+        startMouse = NSEvent.mouseLocation
+        startIconSize = model.iconSize
+        startWindowSize = window.frame.size
+        model.resizeAnchor = corner.opposite
+    }
+
+    override func mouseDragged(with event: NSEvent) {
+        guard let model else { return }
+        let now = NSEvent.mouseLocation
+        let drag = CGVector(dx: now.x - startMouse.x, dy: now.y - startMouse.y)
+        let ratio = DockGeometry.resizeRatio(start: startWindowSize, drag: drag, from: corner)
+        let size = DockGeometry.clampedIconSize((startIconSize * ratio).rounded())
+        if size != model.iconSize { model.iconSize = size }
+    }
+
+    /// Let the last resize land with the corner anchor, then go back to growing from the top-left.
+    override func mouseUp(with event: NSEvent) {
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated {
+                self?.model?.resizeAnchor = .topLeft
+                (self?.window as? DockPanel)?.onDragEnded()
+            }
+        }
     }
 }

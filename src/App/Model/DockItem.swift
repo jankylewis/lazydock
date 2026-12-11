@@ -3,6 +3,8 @@ import AppKit
 /// Constants shared with non-isolated drag-and-drop callbacks.
 enum DockTokens {
     static let spacerPrefix = "spacer:"
+    /// Half-width spacer (Apple's "small-spacer-tile"); also starts with `spacerPrefix`.
+    static let smallSpacerPrefix = "spacer:small:"
     static let dragPrefix = "lazydock-item:"
 }
 
@@ -34,6 +36,7 @@ struct DockItem: Identifiable, Equatable {
 
     var url: URL { URL(fileURLWithPath: path) }
     var isRunning: Bool { pid != nil }
+    var isSmallSpacer: Bool { id.hasPrefix(DockTokens.smallSpacerPrefix) }
     var canBeDragged: Bool { kind == .app || kind == .folder || kind == .spacer }
 
     static let trash = DockItem(id: "trash", kind: .trash, name: "Trash")

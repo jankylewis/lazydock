@@ -12,6 +12,17 @@ enum AXBridge {
         let minimized: Bool
     }
 
+    /// One tile of the system Dock as Accessibility sees it.
+    struct DockTile {
+        let element: AXUIElement
+        let title: String
+        let subrole: String
+        let url: URL?
+        let badge: String?
+    }
+
+    static let minimizedSubrole = "AXMinimizedWindowDockItem"
+
     /// Short timeout so a hung app can never freeze the dock.
     private static let timeout: Float = 0.25
 
@@ -28,26 +39,32 @@ enum AXBridge {
         return value as? T
     }
 
-    /// Badge text (e.g. "1396") per app bundle path, read from the system Dock,
-    /// which keeps running (hidden) and still receives every app's badge.
-    static func dockBadges() -> [String: String] {
+    /// Every tile of the system Dock, which keeps running (hidden) and still receives
+    /// every app's badge and every minimized window. Badges and minimized windows come from here.
+    static func systemDockTiles() -> [DockTile] {
         guard isTrusted,
               let dock = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.dock").first
-        else { return [:] }
+        else { return [] }
         let root = AXUIElementCreateApplication(dock.processIdentifier)
         AXUIElementSetMessagingTimeout(root, timeout)
-        var badges: [String: String] = [:]
+        var tiles: [DockTile] = []
         let lists: [AXUIElement] = attribute(root, kAXChildrenAttribute) ?? []
         for list in lists {
             let items: [AXUIElement] = attribute(list, kAXChildrenAttribute) ?? []
             for item in items {
-                guard let label: String = attribute(item, "AXStatusLabel"), !label.isEmpty,
-                      let url: URL = attribute(item, kAXURLAttribute)
-                else { continue }
-                badges[url.standardizedFileURL.path] = label
+                tiles.append(DockTile(element: item,
+                                      title: attribute(item, kAXTitleAttribute) ?? "",
+                                      subrole: attribute(item, kAXSubroleAttribute) ?? "",
+                                      url: attribute(item, kAXURLAttribute),
+                                      badge: attribute(item, "AXStatusLabel")))
             }
         }
-        return badges
+        return tiles
+    }
+
+    /// Click a system Dock tile (restores a minimized window exactly as Apple's Dock does).
+    static func press(_ element: AXUIElement) {
+        AXUIElementPerformAction(element, kAXPressAction as CFString)
     }
 
     /// Standard windows of an app, minimized or not.

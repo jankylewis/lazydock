@@ -6,9 +6,12 @@ import ServiceManagement
 final class StatusMenu: NSObject, NSMenuDelegate {
     private let model: DockModel
     weak var controller: PanelController?
+    var openSettings: () -> Void = {}
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
 
-    private static let sizes: [(String, Double)] = [("Small", 32), ("Medium", 40), ("Large", 52), ("Extra Large", 64)]
+    private static let sizes: [(String, Double)] = [
+        ("Tiny", 20), ("Extra Small", 26), ("Small", 32), ("Medium", 40), ("Large", 52), ("Extra Large", 64),
+    ]
 
     init(model: DockModel) {
         self.model = model
@@ -32,14 +35,23 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
     private func fill(_ menu: NSMenu) {
         let model = model
+        let settings = ActionItem("Settings…") { [weak self] in self?.openSettings() }
+        settings.keyEquivalent = ","
+        menu.addItem(settings)
+        menu.addItem(.separator())
         menu.addItem(ActionItem("Vertical", on: model.vertical) { model.vertical = true })
         menu.addItem(ActionItem("Horizontal", on: !model.vertical) { model.vertical = false })
         menu.addItem(.separator())
-        menu.addItem(ActionItem("Lock Position", on: model.locked) { model.locked.toggle() })
+        menu.addItem(ActionItem("Lock Position and Size", on: model.locked) { model.locked.toggle() })
         menu.addItem(ActionItem("Reset Position on This Display") { [weak self] in self?.controller?.resetPosition() })
         let sizes = NSMenu()
         for (title, value) in Self.sizes {
             sizes.addItem(ActionItem(title, on: model.iconSize == value) { model.iconSize = value })
+        }
+        if !Self.sizes.contains(where: { $0.1 == model.iconSize }) {
+            let custom = NSMenuItem(title: "Custom (\(Int(model.iconSize)) pt) — drag a corner", action: nil, keyEquivalent: "")
+            custom.state = .on
+            sizes.addItem(custom)
         }
         let sizeItem = NSMenuItem(title: "Icon Size", action: nil, keyEquivalent: "")
         sizeItem.submenu = sizes

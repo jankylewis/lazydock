@@ -48,6 +48,41 @@ for display in [screen, leftScreen] {
     check(DockGeometry.frame(topLeftOffset: offset, size: frame.size, on: display) == frame, "offset round-trip on \(display.minX)")
 }
 
+let base = CGRect(x: 100, y: 100, width: 60, height: 300)
+let small = CGSize(width: 30, height: 150)
+check(DockGeometry.anchored(base, newSize: small, keeping: .topLeft) == CGRect(x: 100, y: 250, width: 30, height: 150),
+      "shrink keeping top-left")
+check(DockGeometry.anchored(base, newSize: small, keeping: .bottomRight) == CGRect(x: 130, y: 100, width: 30, height: 150),
+      "shrink keeping bottom-right")
+check(DockGeometry.anchored(base, newSize: small, keeping: .topRight) == CGRect(x: 130, y: 250, width: 30, height: 150),
+      "shrink keeping top-right")
+check(DockCorner.bottomRight.opposite == .topLeft && DockCorner.topRight.opposite == .bottomLeft, "opposite corners")
+let start = CGSize(width: 60, height: 300)
+check(DockGeometry.resizeRatio(start: start, drag: CGVector(dx: 30, dy: 0), from: .bottomRight) == 1.5,
+      "bottom-right dragged right grows")
+check(DockGeometry.resizeRatio(start: start, drag: CGVector(dx: 0, dy: 150), from: .bottomRight) == 0.5,
+      "bottom-right dragged up (inward) shrinks")
+check(DockGeometry.resizeRatio(start: start, drag: CGVector(dx: -30, dy: 0), from: .topLeft) == 1.5,
+      "top-left dragged left grows")
+check(DockGeometry.resizeRatio(start: start, drag: CGVector(dx: 6, dy: 150), from: .topRight) == 1.5,
+      "the axis that moved more wins")
+check(DockGeometry.resizeRatio(start: start, drag: CGVector(dx: -500, dy: 0), from: .bottomRight) == 0.05,
+      "ratio never reaches zero")
+check(DockGeometry.clampedIconSize(4) == 16 && DockGeometry.clampedIconSize(500) == 128
+      && DockGeometry.clampedIconSize(40) == 40, "icon size kept in 16...128")
+
+func near(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 0.001 }
+check(near(DockGeometry.magnification(distance: 0, tileSize: 20, maxScale: 3), 3), "full size under the pointer")
+check(DockGeometry.magnification(distance: 60, tileSize: 20, maxScale: 3) == 1, "normal size past the reach")
+let mid = DockGeometry.magnification(distance: 30, tileSize: 20, maxScale: 3)
+check(mid > 1 && mid < 3, "eases between")
+check(DockGeometry.magnification(distance: 0, tileSize: 20, maxScale: 1) == 1, "no magnification when off")
+check(DockGeometry.magnifiedShift(center: 100, pointer: 100, tileSize: 20, maxScale: 3) == 0, "tile under pointer stays")
+check(DockGeometry.magnifiedShift(center: 120, pointer: 100, tileSize: 20, maxScale: 3) > 0
+      && DockGeometry.magnifiedShift(center: 80, pointer: 100, tileSize: 20, maxScale: 3) < 0, "neighbours pushed away")
+check(near(DockGeometry.magnifiedShift(center: 500, pointer: 100, tileSize: 20, maxScale: 3),
+           DockGeometry.magnifiedShift(center: 900, pointer: 100, tileSize: 20, maxScale: 3)), "far tiles shift equally")
+
 // MARK: PinnedList
 check(PinnedList(paths: ["a", "b", "a", "c"]).paths == ["a", "b", "c"], "duplicates dropped, order kept")
 

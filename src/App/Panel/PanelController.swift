@@ -7,6 +7,7 @@ import LazyDockCore
 @MainActor
 final class PanelController {
     private let panel = DockPanel()
+    private let model: DockModel
     private let hosting: FirstMouseHostingView<DockView>
     private let defaults = UserDefaults.standard
     private var cancellables: Set<AnyCancellable> = []
@@ -18,6 +19,7 @@ final class PanelController {
     private static let lastDisplayKey = "lastDisplay"
 
     init(model: DockModel, menu: @escaping () -> NSMenu) {
+        self.model = model
         hosting = FirstMouseHostingView(rootView: DockView(model: model, settingsMenu: menu))
         panel.contentView = hosting
         panel.onDragEnded = { [weak self] in self?.scheduleSettle() }
@@ -48,11 +50,12 @@ final class PanelController {
 
     // MARK: Placement
 
-    /// Grow or shrink with the content, keeping the top-left corner fixed.
+    /// Grow or shrink with the content, keeping the anchor corner fixed
+    /// (top-left normally, the opposite corner while you drag a corner).
     private func fitToContent() {
         let size = hosting.fittingSize
         guard size != panel.frame.size else { return }
-        place(DockGeometry.topLeftAnchored(panel.frame, newSize: size), on: panel.screen, snap: false)
+        place(DockGeometry.anchored(panel.frame, newSize: size, keeping: model.resizeAnchor), on: panel.screen, snap: false)
     }
 
     /// Put the dock on the last display it was on (or the main one if that display is gone).

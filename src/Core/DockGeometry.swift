@@ -62,3 +62,75 @@ public enum DockGeometry {
                width: size.width, height: size.height)
     }
 }
+
+/// A corner of the dock, used for corner resizing.
+public enum DockCorner: Sendable {
+    case topLeft, topRight, bottomLeft, bottomRight
+
+    public var opposite: DockCorner {
+        switch self {
+        case .topLeft: .bottomRight
+        case .topRight: .bottomLeft
+        case .bottomLeft: .topRight
+        case .bottomRight: .topLeft
+        }
+    }
+
+    var isRight: Bool { self == .topRight || self == .bottomRight }
+    var isTop: Bool { self == .topLeft || self == .topRight }
+}
+
+extension DockGeometry {
+    public static let minIconSize: Double = 16
+    public static let maxIconSize: Double = 128
+
+    /// New frame of `newSize` that keeps `corner` of `frame` where it is.
+    public static func anchored(_ frame: CGRect, newSize: CGSize, keeping corner: DockCorner) -> CGRect {
+        let x = corner.isRight ? frame.maxX - newSize.width : frame.minX
+        let y = corner.isTop ? frame.maxY - newSize.height : frame.minY
+        return CGRect(x: x, y: y, width: newSize.width, height: newSize.height)
+    }
+
+    /// Scale factor for a corner drag: dragging the corner outward grows the dock,
+    /// inward shrinks it. Follows whichever axis moved more, relative to the dock's size.
+    /// `drag` is in screen points (y up).
+    public static func resizeRatio(start: CGSize, drag: CGVector, from corner: DockCorner) -> Double {
+        guard start.width > 0, start.height > 0 else { return 1 }
+        let outwardX = corner.isRight ? drag.dx : -drag.dx
+        let outwardY = corner.isTop ? drag.dy : -drag.dy
+        let widthRatio = (start.width + outwardX) / start.width
+        let heightRatio = (start.height + outwardY) / start.height
+        let ratio = abs(widthRatio - 1) >= abs(heightRatio - 1) ? widthRatio : heightRatio
+        return max(ratio, 0.05)
+    }
+
+    /// Icon size kept inside the allowed range.
+    public static func clampedIconSize(_ size: Double) -> Double {
+        min(max(size, minIconSize), maxIconSize)
+    }
+}
+
+extension DockGeometry {
+    /// How many tiles on each side of the pointer magnification reaches.
+    public static let magnifyReach: Double = 3
+
+    /// Apple-style magnification: `maxScale` under the pointer, easing back to 1
+    /// over `magnifyReach` tiles on each side (cosine falloff).
+    public static func magnification(distance: Double, tileSize: Double, maxScale: Double) -> Double {
+        guard maxScale > 1, tileSize > 0 else { return 1 }
+        let span = tileSize * magnifyReach
+        guard distance < span else { return 1 }
+        return 1 + (maxScale - 1) * cos(distance / span * Double.pi / 2)
+    }
+
+    /// How far a tile centred at `center` is pushed along the dock, away from the pointer,
+    /// so magnified tiles sit side by side instead of overlapping. It is the integral of the
+    /// extra size between the pointer and the tile, so neighbours move smoothly.
+    public static func magnifiedShift(center: Double, pointer: Double, tileSize: Double, maxScale: Double) -> Double {
+        guard maxScale > 1, tileSize > 0 else { return 0 }
+        let span = tileSize * magnifyReach
+        let distance = min(abs(center - pointer), span)
+        let shift = (maxScale - 1) * span * (2 / Double.pi) * sin(distance / span * Double.pi / 2)
+        return center >= pointer ? shift : -shift
+    }
+}

@@ -3,7 +3,7 @@ import Combine
 import LazyDockCore
 
 /// Dock state: pinned items, running apps, minimized windows, settings.
-/// Refreshes on every app launch/quit/switch notification and every 2 s
+/// Refreshes on every app launch/quit/switch notification and every second
 /// (badges and minimized windows have no notification of their own).
 @MainActor
 final class DockModel: ObservableObject {
@@ -12,6 +12,11 @@ final class DockModel: ObservableObject {
     @Published var locked: Bool { didSet { defaults.set(locked, forKey: Key.locked) } }
     @Published var iconSize: Double { didSet { defaults.set(iconSize, forKey: Key.iconSize) } }
     @Published var magnify: Bool { didSet { defaults.set(magnify, forKey: Key.magnify) } }
+    /// Size of the icon under the pointer while magnifying (Apple's "largesize").
+    @Published var largeSize: Double { didSet { defaults.set(largeSize, forKey: Key.largeSize) } }
+    @Published var showIndicators: Bool { didSet { defaults.set(showIndicators, forKey: Key.showIndicators) } }
+
+    static let maxLargeSize: Double = 256
 
     let defaults = UserDefaults.standard
     var pinned: PinnedList {
@@ -19,21 +24,31 @@ final class DockModel: ObservableObject {
     }
     /// Window id -> (owning process, accessibility element), rebuilt on every refresh.
     var windowRefs: [String: (pid: pid_t, element: AXUIElement)] = [:]
+    /// Minimized-window tile id -> the matching tile of Apple's Dock.
+    var minimizedRefs: [String: AXUIElement] = [:]
     var icons: [String: NSImage] = [:]
+    /// Which corner stays fixed when the dock changes size (the opposite one while corner-resizing).
+    var resizeAnchor: DockCorner = .topLeft
     private var observers: [NSObjectProtocol] = []
     private var timer: Timer?
 
     private enum Key {
         static let pinned = "pinnedItems", vertical = "vertical", locked = "locked"
-        static let iconSize = "iconSize", magnify = "magnify"
+        static let iconSize = "iconSize", magnify = "magnify", largeSize = "largeSize"
+        static let showIndicators = "showIndicators", imported = "importedNativeDockLayout"
     }
+
+    /// Scale of the icon right under the pointer.
+    var maxScale: Double { magnify ? max(1, largeSize / iconSize) : 1 }
 
     init() {
         pinned = PinnedList(paths: defaults.stringArray(forKey: Key.pinned) ?? PinnedList.defaultPaths)
         vertical = defaults.object(forKey: Key.vertical) as? Bool ?? true
         locked = defaults.bool(forKey: Key.locked)
-        iconSize = defaults.object(forKey: Key.iconSize) as? Double ?? 40
+        iconSize = DockGeometry.clampedIconSize(defaults.object(forKey: Key.iconSize) as? Double ?? 40)
         magnify = defaults.object(forKey: Key.magnify) as? Bool ?? true
+        largeSize = defaults.object(forKey: Key.largeSize) as? Double ?? 64
+        showIndicators = defaults.object(forKey: Key.showIndicators) as? Bool ?? true
         let center = NSWorkspace.shared.notificationCenter
         let names = [
             NSWorkspace.willLaunchApplicationNotification, NSWorkspace.didLaunchApplicationNotification,
@@ -45,27 +60,43 @@ final class DockModel: ObservableObject {
                 MainActor.assumeIsolated { self?.refresh() }
             })
         }
-        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
+        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
         }
+        if !defaults.bool(forKey: Key.imported) { importNativeLayout() }
         refresh()
+    }
+
+    /// Start from Apple's Dock: same items and spacers, size, magnification, orientation, dots.
+    func importNativeLayout() {
+        let native = NativeDockLayout.read()
+        pinned = PinnedList(paths: native.pinned)
+        if let value = native.tileSize { iconSize = DockGeometry.clampedIconSize(value) }
+        if let value = native.largeSize { largeSize = min(max(value, 16), Self.maxLargeSize) }
+        if let value = native.magnify { magnify = value }
+        if let value = native.vertical { vertical = value }
+        if let value = native.showIndicators { showIndicators = value }
+        defaults.set(true, forKey: Key.imported)
     }
 
     func refresh() {
         let apps = runningApps()
         var byPath: [String: NSRunningApplication] = [:]
-        for app in apps {
-            let path = Self.path(of: app)
-            if byPath[path] == nil { byPath[path] = app }
+        for app in apps where byPath[Self.path(of: app)] == nil { byPath[Self.path(of: app)] = app }
+        let tiles = AXBridge.systemDockTiles()
+        var badges: [String: String] = [:]
+        for tile in tiles {
+            if let url = tile.url, let badge = tile.badge, !badge.isEmpty { badges[url.standardizedFileURL.path] = badge }
         }
-        let badges = AXBridge.dockBadges()
         var refs: [String: (pid: pid_t, element: AXUIElement)] = [:]
         var windowsByPID: [pid_t: [WindowInfo]] = [:]
+        var minimizedOwner: [String: String] = [:]
         for app in apps {
             let pid = app.processIdentifier
             windowsByPID[pid] = AXBridge.windows(pid: pid).enumerated().map { index, window in
                 let id = "\(pid):\(index)"
                 refs[id] = (pid, window.element)
+                if window.minimized { minimizedOwner[window.title] = Self.path(of: app) }
                 return WindowInfo(id: id, title: window.title, minimized: window.minimized)
             }
         }
@@ -86,9 +117,7 @@ final class DockModel: ObservableObject {
 
         var next = DockSnapshot()
         next.pinned = pinned.paths.compactMap { token in
-            if token.hasPrefix(DockTokens.spacerPrefix) {
-                return DockItem(id: token, kind: .spacer, pinned: true)
-            }
+            if token.hasPrefix(DockTokens.spacerPrefix) { return DockItem(id: token, kind: .spacer, pinned: true) }
             return FileManager.default.fileExists(atPath: token) ? item(token, pinned: true) : nil
         }
         var shown = Set(pinned.paths)
@@ -96,13 +125,14 @@ final class DockModel: ObservableObject {
             let path = Self.path(of: app)
             return shown.insert(path).inserted ? item(path, pinned: false) : nil
         }
-        next.minimized = apps.flatMap { app in
-            (windowsByPID[app.processIdentifier] ?? []).filter(\.minimized).map { window in
-                DockItem(id: "min:" + window.id, kind: .minimizedWindow, path: Self.path(of: app),
-                         name: window.title.isEmpty ? (app.localizedName ?? "") : window.title,
-                         pid: app.processIdentifier)
-            }
+        // Minimized windows: exactly the ones Apple's Dock holds (⌘M puts a window there).
+        var minimized: [String: AXUIElement] = [:]
+        next.minimized = tiles.filter { $0.subrole == AXBridge.minimizedSubrole }.enumerated().map { index, tile in
+            let id = "min:\(index):\(tile.title)"
+            minimized[id] = tile.element
+            return DockItem(id: id, kind: .minimizedWindow, path: minimizedOwner[tile.title] ?? "", name: tile.title)
         }
+        minimizedRefs = minimized
         next.trashFull = Trash.isFull
         if next != snapshot { snapshot = next }
     }
