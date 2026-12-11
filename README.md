@@ -6,7 +6,7 @@ vertical or horizontal. Everything else aims to work like Apple's Dock.
 ## Install
 
 ```zsh
-./src/scripts/build_app.sh --install   # checks, build, sign (ad-hoc), copy to /Applications, launch
+./src/scripts/build_app.sh --install   # checks, build, sign, copy to /Applications, launch
 ```
 
 Needs macOS 14+ on Apple silicon and the Swift toolchain (Command Line Tools are enough).
@@ -17,7 +17,7 @@ the permission survives rebuilds; with ad-hoc signing (`LAZYDOCK_SIGN_IDENTITY=-
 
 ## Moving it
 
-- Drag the **grip** at the top (left when horizontal), or any empty part of the dock background.
+- Drag any empty part of the dock background (a small bar shows at the top while the pointer is on the dock).
 - Drag onto **another display**: it stays there, and each display remembers its own spot.
 - Dropped near an edge, it snaps to it. It can never be left off-screen; if a display is
   unplugged, it moves to the main display.
