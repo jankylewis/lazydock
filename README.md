@@ -40,7 +40,7 @@ the permission survives rebuilds; with ad-hoc signing (`LAZYDOCK_SIGN_IDENTITY=-
 | Minimized windows section (⌘M puts a window there), click to restore | yes, the same list as Apple's Dock; app icon instead of a live thumbnail |
 | Trash: open, empty (with confirmation), full/empty icon | yes; full icon needs Full Disk Access |
 | Badges (unread counts) | yes, read from Apple's Dock via Accessibility |
-| Magnification wave (neighbours grow and move apart), icon sizes, tooltips | yes; at the ends of the dock big icons can be cut off |
+| Magnification wave (neighbours grow and move apart), icon sizes, tooltips | yes |
 | Glass background, spacers, Apple's item order | yes (Liquid Glass on macOS 26+) |
 | On every Space and over full-screen apps | yes |
 | Folder stacks (fan / grid / list) | not yet: click opens the folder in Finder |

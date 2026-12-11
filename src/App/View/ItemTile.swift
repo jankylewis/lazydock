@@ -5,6 +5,8 @@ import SwiftUI
 /// click / ⌘-click / ⌥-click, right-click menu, drag to reorder, drop files on it.
 struct ItemTile: View {
     let item: DockItem
+    /// Centre of this tile along the dock, in bar coordinates.
+    let center: Double
     @ObservedObject var model: DockModel
     @ObservedObject var hover: DockHover
     @StateObject private var ui = TileState()
@@ -16,21 +18,17 @@ struct ItemTile: View {
 
     private var scale: Double {
         guard let pointer, item.kind != .spacer else { return 1 }
-        return DockGeometry.magnification(distance: abs(pointer - ui.center), tileSize: size, maxScale: model.maxScale)
+        return DockGeometry.magnification(distance: abs(pointer - center), tileSize: size, maxScale: model.maxScale)
     }
 
     private var shift: Double {
         guard let pointer else { return 0 }
-        return DockGeometry.magnifiedShift(center: ui.center, pointer: pointer, tileSize: size, maxScale: model.maxScale)
+        return DockGeometry.magnifiedShift(center: center, pointer: pointer, tileSize: size, maxScale: model.maxScale)
     }
 
     var body: some View {
         let vertical = model.vertical
         return content
-            .onGeometryChange(for: Double.self) { proxy in
-                let frame = proxy.frame(in: .named(DockView.space))
-                return vertical ? frame.midY : frame.midX
-            } action: { ui.center = $0 }
             .offset(x: vertical ? 0 : shift, y: vertical ? shift : 0)
             .contentShape(Rectangle())
             .help(item.name)
@@ -106,7 +104,6 @@ struct ItemTile: View {
 /// Per-tile UI state. An ObservableObject because the Command Line Tools SDK
 /// lacks the @State macro plugin.
 final class TileState: ObservableObject {
-    @Published var center: Double = 0
     @Published var bouncing = false
     @Published var dropTargeted = false
 }

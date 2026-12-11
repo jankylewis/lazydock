@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import LazyDockCore
+import SwiftUI
 
 /// Places the dock: free position on any display, remembered per display,
 /// snapped to an edge when dropped close to it, never left off-screen.
@@ -8,6 +9,8 @@ import LazyDockCore
 final class PanelController {
     private let panel = DockPanel()
     private let model: DockModel
+    private let hover = DockHover()
+    private var pointerMonitors: [Any] = []
     private let hosting: FirstMouseHostingView<DockView>
     private let defaults = UserDefaults.standard
     private var cancellables: Set<AnyCancellable> = []
@@ -15,13 +18,21 @@ final class PanelController {
     private var settleWork: DispatchWorkItem?
     /// True while we move the window ourselves, so our own moves are not taken as user drags.
     private var placing = false
+    /// See-through room around the bar when the window was last placed (it changes with magnification).
+    private var placedInsets = NSEdgeInsets()
 
     private static let lastDisplayKey = "lastDisplay"
 
     init(model: DockModel, menu: @escaping () -> NSMenu) {
         self.model = model
-        hosting = FirstMouseHostingView(rootView: DockView(model: model, settingsMenu: menu))
+        hosting = FirstMouseHostingView(rootView: DockView(model: model, hover: hover, settingsMenu: menu))
         panel.contentView = hosting
+        panel.acceptsMouseMovedEvents = true
+        hosting.onPointer = { [weak self] in self?.trackPointer() }
+        // Moves over other apps (and over the see-through room) arrive here; no permission needed.
+        if let monitor = NSEvent.addGlobalMonitorForEvents(matching: [.mouseMoved, .leftMouseDragged], handler: { [weak self] _ in
+            MainActor.assumeIsolated { self?.trackPointer() }
+        }) { pointerMonitors.append(monitor) }
         panel.onDragEnded = { [weak self] in self?.scheduleSettle() }
         model.objectWillChange
             .sink { [weak self] _ in DispatchQueue.main.async { self?.fitToContent() } }
@@ -37,6 +48,7 @@ final class PanelController {
 
     func show() {
         panel.setContentSize(hosting.fittingSize)
+        placedInsets = model.barInsets
         restorePosition()
         panel.orderFrontRegardless()
     }
@@ -50,20 +62,25 @@ final class PanelController {
 
     // MARK: Placement
 
-    /// Grow or shrink with the content, keeping the anchor corner fixed
+    /// Grow or shrink with the content, keeping the bar's anchor corner fixed
     /// (top-left normally, the opposite corner while you drag a corner).
+    /// Everything is placed by the visible bar, never by the see-through room around it.
     private func fitToContent() {
+        let insets = model.barInsets
         let size = hosting.fittingSize
-        guard size != panel.frame.size else { return }
-        place(DockGeometry.anchored(panel.frame, newSize: size, keeping: model.resizeAnchor), on: panel.screen, snap: false)
+        let barSize = CGSize(width: size.width - insets.left - insets.right,
+                             height: size.height - insets.top - insets.bottom)
+        let bar = Self.bar(in: panel.frame, insets: placedInsets)
+        guard barSize != bar.size || !Self.same(insets, placedInsets) else { return }
+        placeBar(DockGeometry.anchored(bar, newSize: barSize, keeping: model.resizeAnchor), on: panel.screen, snap: false)
     }
 
     /// Put the dock on the last display it was on (or the main one if that display is gone).
     private func restorePosition(on preferred: NSScreen? = nil) {
         guard let screen = preferred ?? lastScreen() ?? NSScreen.main ?? NSScreen.screens.first else { return }
         let offset = savedOffset(on: screen) ?? DockGeometry.defaultTopLeftOffset
-        let frame = DockGeometry.frame(topLeftOffset: offset, size: panel.frame.size, on: screen.frame)
-        place(frame, on: screen, snap: false)
+        let size = Self.bar(in: panel.frame, insets: placedInsets).size
+        placeBar(DockGeometry.frame(topLeftOffset: offset, size: size, on: screen.frame), on: screen, snap: false)
     }
 
     private func panelDidMove() {
@@ -83,28 +100,61 @@ final class PanelController {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
     }
 
-    /// The window is on whichever display holds most of it; settle it there and remember.
+    /// The dock is on whichever display holds most of its window; settle it there and remember.
     private func settleAfterDrag() {
         guard let screen = panel.screen ?? NSScreen.main else { return }
-        place(panel.frame, on: screen, snap: true)
+        placeBar(Self.bar(in: panel.frame, insets: placedInsets), on: screen, snap: true)
         save(on: screen)
     }
 
-    private func place(_ frame: CGRect, on screen: NSScreen?, snap: Bool) {
+    /// Keep the bar on screen (snapped when dropped), then wrap the window around it.
+    private func placeBar(_ bar: CGRect, on screen: NSScreen?, snap: Bool) {
         guard let screen = screen ?? NSScreen.main else { return }
-        var target = frame
+        var target = bar
         target.origin = snap
-            ? DockGeometry.settledOrigin(of: frame, in: screen.visibleFrame)
-            : DockGeometry.clampedOrigin(of: frame, in: screen.visibleFrame)
+            ? DockGeometry.settledOrigin(of: bar, in: screen.visibleFrame)
+            : DockGeometry.clampedOrigin(of: bar, in: screen.visibleFrame)
+        let insets = model.barInsets
+        let frame = CGRect(x: target.minX - insets.left, y: target.minY - insets.bottom,
+                           width: target.width + insets.left + insets.right,
+                           height: target.height + insets.top + insets.bottom)
         placing = true
-        panel.setFrame(target, display: true, animate: snap && target.origin != frame.origin)
+        panel.setFrame(frame, display: true, animate: snap && frame.origin != panel.frame.origin)
         placing = false
+        placedInsets = insets
+    }
+
+    private static func bar(in window: CGRect, insets: NSEdgeInsets) -> CGRect {
+        CGRect(x: window.minX + insets.left, y: window.minY + insets.bottom,
+               width: window.width - insets.left - insets.right,
+               height: window.height - insets.top - insets.bottom)
+    }
+
+    private static func same(_ a: NSEdgeInsets, _ b: NSEdgeInsets) -> Bool {
+        a.top == b.top && a.left == b.left && a.bottom == b.bottom && a.right == b.right
+    }
+
+    // MARK: Magnification pointer
+
+    /// Magnify while the pointer is on the bar, keep magnifying while it stays inside the dock
+    /// window (over the enlarged icons), stop as soon as it is anywhere else.
+    private func trackPointer() {
+        let mouse = NSEvent.mouseLocation
+        let bar = Self.bar(in: panel.frame, insets: placedInsets)
+        let inBar = bar.contains(mouse)
+        let stillOver = hover.location != nil && panel.frame.contains(mouse)
+        guard inBar || stillOver else {
+            if hover.location != nil { withAnimation(.easeOut(duration: 0.2)) { hover.location = nil } }
+            return
+        }
+        // Bar coordinates, y down, like the SwiftUI layout.
+        hover.location = CGPoint(x: mouse.x - bar.minX, y: bar.maxY - mouse.y)
     }
 
     // MARK: Per-display memory
 
     private func save(on screen: NSScreen) {
-        let offset = DockGeometry.topLeftOffset(of: panel.frame, on: screen.frame)
+        let offset = DockGeometry.topLeftOffset(of: Self.bar(in: panel.frame, insets: placedInsets), on: screen.frame)
         defaults.set([offset.x, offset.y], forKey: Self.key(for: screen))
         defaults.set(Self.displayID(screen), forKey: Self.lastDisplayKey)
     }

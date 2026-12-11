@@ -41,6 +41,25 @@ final class DockModel: ObservableObject {
     /// Scale of the icon right under the pointer.
     var maxScale: Double { magnify ? max(1, largeSize / iconSize) : 1 }
 
+    /// See-through room on the open side of the bar, for magnified and bouncing icons.
+    var outerRoom: Double { max(iconSize * 0.45, magnify ? largeSize - iconSize + 6 : 0) }
+
+    /// See-through room at both ends of the bar, so the magnification wave never cuts icons off:
+    /// the farthest an icon is pushed, plus half the extra height of the biggest icon.
+    var axisRoom: Double {
+        guard magnify, maxScale > 1 else { return 0 }
+        let farthest = DockGeometry.magnifiedShift(center: .greatestFiniteMagnitude / 4, pointer: 0,
+                                                   tileSize: iconSize, maxScale: maxScale)
+        return farthest + (largeSize - iconSize) / 2 + 4
+    }
+
+    /// Room around the bar inside the window, in screen terms (y up).
+    var barInsets: NSEdgeInsets {
+        vertical
+            ? NSEdgeInsets(top: axisRoom, left: 0, bottom: axisRoom, right: outerRoom)
+            : NSEdgeInsets(top: outerRoom, left: axisRoom, bottom: 0, right: axisRoom)
+    }
+
     init() {
         pinned = PinnedList(paths: defaults.stringArray(forKey: Key.pinned) ?? PinnedList.defaultPaths)
         vertical = defaults.object(forKey: Key.vertical) as? Bool ?? true

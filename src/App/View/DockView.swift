@@ -4,27 +4,44 @@ import SwiftUI
 /// The dock bar, in Apple's order: pinned | running | separator | minimized windows | Trash.
 /// Vertical or horizontal; the whole bar resizes to its content.
 struct DockView: View {
-    static let space = "dock"
-
     @ObservedObject var model: DockModel
-    @StateObject private var hover = DockHover()
+    @ObservedObject var hover: DockHover
     let settingsMenu: () -> NSMenu
 
     private var size: Double { model.iconSize }
     private var cornerRadius: Double { max(10, size * 0.6) }
     private var inset: Double { max(5, size * 0.35) }
-    /// Clear room on the open side, so magnified and bouncing icons are not cut off.
-    private var outerRoom: Double { max(size * 0.45, model.magnify ? model.largeSize - size + 6 : 0) }
+    private var spacing: Double { max(2, size * 0.18) }
+    private var separatorLength: Double { size * 1.1 }
+
+    /// Centre of every tile along the dock, from the same numbers the stack lays out with,
+    /// so the magnification wave knows where each icon is without measuring.
+    private var centers: [String: Double] {
+        var position = inset
+        var result: [String: Double] = [:]
+        func add(_ item: DockItem) {
+            let length = item.kind == .spacer && item.isSmallSpacer ? size / 2 : size
+            result[item.id] = position + length / 2
+            position += length + spacing
+        }
+        model.snapshot.pinned.forEach(add)
+        model.snapshot.running.forEach(add)
+        position += SeparatorLine.thickness(length: separatorLength) + spacing
+        model.snapshot.minimized.forEach(add)
+        add(.trash)
+        return result
+    }
 
     var body: some View {
-        let spacing = max(2, size * 0.18)
+        let centers = centers
+        let axisRoom = model.axisRoom
         let stack = model.vertical ? AnyLayout(VStackLayout(spacing: spacing)) : AnyLayout(HStackLayout(spacing: spacing))
         stack {
-            ForEach(model.snapshot.pinned) { tile($0) }
-            ForEach(model.snapshot.running) { tile($0) }
-            SeparatorLine(vertical: model.vertical, length: size * 1.1)
-            ForEach(model.snapshot.minimized) { tile($0) }
-            tile(.trash)
+            ForEach(model.snapshot.pinned) { tile($0, centers) }
+            ForEach(model.snapshot.running) { tile($0, centers) }
+            SeparatorLine(vertical: model.vertical, length: separatorLength)
+            ForEach(model.snapshot.minimized) { tile($0, centers) }
+            tile(.trash, centers)
         }
         .padding(inset)
         .background {
@@ -36,24 +53,14 @@ struct DockView: View {
         .overlay(alignment: model.vertical ? .top : .leading) { grip }
         .overlay { cornerHandles }
         .onDrop(of: [.fileURL, .plainText], isTargeted: nil) { model.handleDrop($0, on: nil) }
-        // Magnification starts when the pointer enters the bar...
-        .onContinuousHover(coordinateSpace: .named(Self.space)) { phase in
-            if case .active(let point) = phase { hover.location = point }
-        }
-        .padding(model.vertical ? .trailing : .top, outerRoom)
-        // ...and keeps going over the enlarged icons, until the pointer leaves them.
-        .onContinuousHover(coordinateSpace: .named(Self.space)) { phase in
-            switch phase {
-            case .active(let point): if hover.location != nil { hover.location = point }
-            case .ended: hover.location = nil
-            }
-        }
-        .coordinateSpace(name: Self.space)
+        // See-through room for magnified icons; the pointer is tracked by PanelController.
+        .padding(model.vertical ? .trailing : .top, model.outerRoom)
+        .padding(model.vertical ? .vertical : .horizontal, axisRoom)
         .fixedSize()
     }
 
-    private func tile(_ item: DockItem) -> some View {
-        ItemTile(item: item, model: model, hover: hover)
+    private func tile(_ item: DockItem, _ centers: [String: Double]) -> some View {
+        ItemTile(item: item, center: centers[item.id] ?? 0, model: model, hover: hover)
     }
 
     /// Move hint, shown only while the pointer is over the dock (Apple's Dock shows none at rest).
@@ -89,10 +96,14 @@ struct SeparatorLine: View {
     let vertical: Bool
     let length: Double
 
+    /// Size of the separator along the dock (line + padding on both sides).
+    static func thickness(length: Double) -> Double { 1 + 2 * padding(length: length) }
+    private static func padding(length: Double) -> Double { max(2, length * 0.12) }
+
     var body: some View {
         Rectangle()
             .fill(.white.opacity(0.3))
             .frame(width: vertical ? length : 1, height: vertical ? 1 : length)
-            .padding(vertical ? .vertical : .horizontal, max(2, length * 0.12))
+            .padding(vertical ? .vertical : .horizontal, Self.padding(length: length))
     }
 }

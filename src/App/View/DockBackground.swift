@@ -34,7 +34,8 @@ struct DockBackground: NSViewRepresentable {
     }
 }
 
-/// Where the pointer is over the dock, shared by every tile for the magnification wave.
+/// Where the pointer is over the dock bar (bar coordinates, y down), shared by every tile
+/// for the magnification wave. nil when the pointer is away from the dock.
 final class DockHover: ObservableObject {
     @Published var location: CGPoint?
 }

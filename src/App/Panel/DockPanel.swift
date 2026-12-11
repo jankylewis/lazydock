@@ -26,9 +26,26 @@ final class DockPanel: NSPanel {
     override var canBecomeMain: Bool { false }
 }
 
-/// Hosting view that reacts to the very first click, even when another app is active.
+/// Hosting view that reacts to the very first click, even when another app is active,
+/// and reports every pointer move over the dock window (even while another app is active).
 final class FirstMouseHostingView<Content: View>: NSHostingView<Content> {
+    var onPointer: () -> Void = {}
+    private var pointerArea: NSTrackingArea?
+
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let pointerArea { removeTrackingArea(pointerArea) }
+        let area = NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                                  owner: self, userInfo: nil)
+        addTrackingArea(area)
+        pointerArea = area
+    }
+
+    override func mouseMoved(with event: NSEvent) { super.mouseMoved(with: event); onPointer() }
+    override func mouseEntered(with event: NSEvent) { super.mouseEntered(with: event); onPointer() }
+    override func mouseExited(with event: NSEvent) { super.mouseExited(with: event); onPointer() }
 }
 
 /// The parts of the dock you grab to move it: the grip and the dock's own
