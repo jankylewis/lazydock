@@ -74,7 +74,7 @@ struct DockView: View {
         .overlay(alignment: model.vertical ? .top : .leading) { grip.offset(x: model.vertical ? 0 : -stretch.start,
                                                                              y: model.vertical ? -stretch.start : 0) }
         .overlay { cornerHandles }
-        .onDrop(of: [.fileURL, .plainText], isTargeted: nil) { model.handleDrop($0, on: nil) }
+        .onDrop(of: [.fileURL, DockTokens.dragType], isTargeted: nil) { model.handleDrop($0, on: nil) }
         // See-through room for magnified icons; the pointer is tracked by PanelController.
         .padding(model.vertical ? .trailing : .top, model.outerRoom)
         .padding(model.vertical ? .vertical : .horizontal, axisRoom)

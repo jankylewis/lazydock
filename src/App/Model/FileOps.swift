@@ -94,9 +94,11 @@ enum DropLoader {
     }
 
     static func dockItemID(_ providers: [NSItemProvider], completion: @escaping @MainActor (String) -> Void) -> Bool {
-        guard let provider = providers.first(where: { $0.canLoadObject(ofClass: String.self) }) else { return false }
-        _ = provider.loadObject(ofClass: String.self) { text, _ in
-            guard let text, text.hasPrefix(DockTokens.dragPrefix) else { return }
+        let type = DockTokens.dragType.identifier
+        guard let provider = providers.first(where: { $0.hasItemConformingToTypeIdentifier(type) }) else { return false }
+        _ = provider.loadDataRepresentation(forTypeIdentifier: type) { data, _ in
+            guard let data, let text = String(data: data, encoding: .utf8),
+                  text.hasPrefix(DockTokens.dragPrefix) else { return }
             let id = String(text.dropFirst(DockTokens.dragPrefix.count))
             DispatchQueue.main.async { MainActor.assumeIsolated { completion(id) } }
         }

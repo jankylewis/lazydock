@@ -1,4 +1,5 @@
 import AppKit
+import UniformTypeIdentifiers
 
 /// Constants shared with non-isolated drag-and-drop callbacks.
 enum DockTokens {
@@ -6,6 +7,9 @@ enum DockTokens {
     /// Half-width spacer (Apple's "small-spacer-tile"); also starts with `spacerPrefix`.
     static let smallSpacerPrefix = "spacer:small:"
     static let dragPrefix = "lazydock-item:"
+    /// Private drag type, declared in Info.plist. Finder and other apps do not accept it,
+    /// so dropping a dragged tile outside the dock saves no file (plain text became a .inetloc).
+    static let dragType = UTType(exportedAs: "io.github.jankylewis.lazydock.item", conformingTo: .data)
 }
 
 enum DockItemKind: Equatable {

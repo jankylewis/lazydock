@@ -30,6 +30,12 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
     <key>LSMinimumSystemVersion</key><string>14.0</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
+    <key>UTExportedTypeDeclarations</key>
+    <array><dict>
+        <key>UTTypeIdentifier</key><string>io.github.jankylewis.lazydock.item</string>
+        <key>UTTypeDescription</key><string>LazyDock dock tile</string>
+        <key>UTTypeConformsTo</key><array><string>public.data</string></array>
+    </dict></array>
     <key>NSAppleEventsUsageDescription</key><string>LazyDock asks Finder to empty the Trash when you choose Empty Trash.</string>
 </dict>
 </plist>

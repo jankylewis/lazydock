@@ -48,7 +48,7 @@ struct ItemTile: View {
             .help(item.name)
             .onTapGesture { model.activate(item, modifiers: NSEvent.modifierFlags) }
             .contextMenu { ItemMenu(item: item, model: model) }
-            .onDrop(of: [.fileURL, .plainText], isTargeted: $ui.dropTargeted) { model.handleDrop($0, on: item) }
+            .onDrop(of: [.fileURL, DockTokens.dragType], isTargeted: $ui.dropTargeted) { model.handleDrop($0, on: item) }
             .modifier(DragSource(item: item))
     }
 
@@ -138,7 +138,15 @@ private struct DragSource: ViewModifier {
 
     func body(content: Content) -> some View {
         if item.canBeDragged {
-            content.onDrag { NSItemProvider(object: (DockTokens.dragPrefix + item.id) as NSString) }
+            content.onDrag {
+                let provider = NSItemProvider()
+                let payload = Data((DockTokens.dragPrefix + item.id).utf8)
+                provider.registerDataRepresentation(forTypeIdentifier: DockTokens.dragType.identifier, visibility: .ownProcess) { done in
+                    done(payload, nil)
+                    return nil
+                }
+                return provider
+            }
         } else {
             content
         }
