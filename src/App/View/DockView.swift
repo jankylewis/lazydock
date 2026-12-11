@@ -32,8 +32,26 @@ struct DockView: View {
         return result
     }
 
+    /// Resting length of the bar along the dock axis.
+    private func restingLength(_ centers: [String: Double]) -> Double {
+        (centers[DockItem.trash.id] ?? 0) + size / 2 + inset
+    }
+
+    /// How much the bar stretches at each end while magnifying, so it holds every icon.
+    private func stretch(_ centers: [String: Double]) -> (start: Double, end: Double) {
+        let snapshot = model.snapshot
+        guard let point = hover.location,
+              let firstID = (snapshot.pinned.first ?? snapshot.running.first)?.id,
+              let first = centers[firstID], let last = centers[DockItem.trash.id]
+        else { return (0, 0) }
+        return DockGeometry.barStretch(first: first, last: last, length: restingLength(centers),
+                                       pointer: model.vertical ? point.y : point.x,
+                                       tileSize: size, maxScale: model.maxScale, inset: inset)
+    }
+
     var body: some View {
         let centers = centers
+        let stretch = stretch(centers)
         let axisRoom = model.axisRoom
         let stack = model.vertical ? AnyLayout(VStackLayout(spacing: spacing)) : AnyLayout(HStackLayout(spacing: spacing))
         stack {
@@ -49,8 +67,12 @@ struct DockView: View {
                 DockBackground(cornerRadius: cornerRadius)
                 DragArea(showsGrip: false, vertical: model.vertical, canDrag: !model.locked, menu: settingsMenu)
             }
+            // Stretch past both ends while magnifying (drawn into the see-through room).
+            .padding(model.vertical ? .top : .leading, -stretch.start)
+            .padding(model.vertical ? .bottom : .trailing, -stretch.end)
         }
-        .overlay(alignment: model.vertical ? .top : .leading) { grip }
+        .overlay(alignment: model.vertical ? .top : .leading) { grip.offset(x: model.vertical ? 0 : -stretch.start,
+                                                                             y: model.vertical ? -stretch.start : 0) }
         .overlay { cornerHandles }
         .onDrop(of: [.fileURL, .plainText], isTargeted: nil) { model.handleDrop($0, on: nil) }
         // See-through room for magnified icons; the pointer is tracked by PanelController.

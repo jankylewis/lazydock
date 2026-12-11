@@ -134,3 +134,20 @@ extension DockGeometry {
         return center >= pointer ? shift : -shift
     }
 }
+
+extension DockGeometry {
+    /// How far the bar must stretch at its start and end so it still holds every icon while
+    /// magnifying, as Apple's Dock does. `first`/`last` are the end tiles' centres and
+    /// `length` the bar's resting length, all along the dock axis in bar coordinates.
+    public static func barStretch(first: Double, last: Double, length: Double, pointer: Double,
+                                  tileSize: Double, maxScale: Double, inset: Double) -> (start: Double, end: Double) {
+        func edge(_ center: Double, _ side: Double) -> Double {
+            let scale = magnification(distance: abs(center - pointer), tileSize: tileSize, maxScale: maxScale)
+            let shift = magnifiedShift(center: center, pointer: pointer, tileSize: tileSize, maxScale: maxScale)
+            return center + shift + side * scale * tileSize / 2
+        }
+        let start = max(0, inset - edge(first, -1))
+        let end = max(0, edge(last, 1) + inset - length)
+        return (start, end)
+    }
+}

@@ -30,12 +30,6 @@ struct ItemTile: View {
         let vertical = model.vertical
         return content
             .offset(x: vertical ? 0 : shift, y: vertical ? shift : 0)
-            .contentShape(Rectangle())
-            .help(item.name)
-            .onTapGesture { model.activate(item, modifiers: NSEvent.modifierFlags) }
-            .contextMenu { ItemMenu(item: item, model: model) }
-            .onDrop(of: [.fileURL, .plainText], isTargeted: $ui.dropTargeted) { model.handleDrop($0, on: item) }
-            .modifier(DragSource(item: item))
             .zIndex(scale)
             .onChange(of: item.isLaunching, initial: true) { _, launching in
                 if launching {
@@ -46,10 +40,22 @@ struct ItemTile: View {
             }
     }
 
+    /// Click, right-click, drag and drop. Attached to the icon itself before it is scaled,
+    /// so the clickable area grows and moves with the magnified icon you see.
+    private func interactive<V: View>(_ view: V) -> some View {
+        view
+            .contentShape(Rectangle())
+            .help(item.name)
+            .onTapGesture { model.activate(item, modifiers: NSEvent.modifierFlags) }
+            .contextMenu { ItemMenu(item: item, model: model) }
+            .onDrop(of: [.fileURL, .plainText], isTargeted: $ui.dropTargeted) { model.handleDrop($0, on: item) }
+            .modifier(DragSource(item: item))
+    }
+
     @ViewBuilder private var content: some View {
         if item.kind == .spacer {
             let length = item.isSmallSpacer ? size / 2 : size
-            Color.clear.frame(width: model.vertical ? size : length, height: model.vertical ? length : size)
+            interactive(Color.clear.frame(width: model.vertical ? size : length, height: model.vertical ? length : size))
         } else {
             let gap = max(1, size * 0.1)
             let row = model.vertical ? AnyLayout(HStackLayout(spacing: gap)) : AnyLayout(VStackLayout(spacing: gap))
@@ -75,7 +81,7 @@ struct ItemTile: View {
         let big = max(size, model.largeSize)
         let lift = ui.bouncing ? size * 0.5 : 0
         let anchor: UnitPoint = model.vertical ? .leading : .bottom
-        return Image(nsImage: model.icon(for: item))
+        let picture = Image(nsImage: model.icon(for: item))
             .resizable()
             .interpolation(.high)
             .aspectRatio(contentMode: .fit)
@@ -95,6 +101,7 @@ struct ItemTile: View {
                 }
             }
             .brightness(ui.dropTargeted ? 0.18 : 0)
+        return interactive(picture)
             .scaleEffect(scale * size / big, anchor: anchor)
             .frame(width: size, height: size, alignment: model.vertical ? .leading : .bottom)
             .offset(x: model.vertical ? lift : 0, y: model.vertical ? 0 : -lift)

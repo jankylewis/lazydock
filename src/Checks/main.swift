@@ -83,6 +83,14 @@ check(DockGeometry.magnifiedShift(center: 120, pointer: 100, tileSize: 20, maxSc
 check(near(DockGeometry.magnifiedShift(center: 500, pointer: 100, tileSize: 20, maxScale: 3),
            DockGeometry.magnifiedShift(center: 900, pointer: 100, tileSize: 20, maxScale: 3)), "far tiles shift equally")
 
+let resting = DockGeometry.barStretch(first: 15, last: 285, length: 300, pointer: 150,
+                                     tileSize: 20, maxScale: 1, inset: 5)
+check(resting.start == 0 && resting.end == 0, "no magnification: bar keeps its length")
+let stretched = DockGeometry.barStretch(first: 15, last: 285, length: 300, pointer: 20,
+                                        tileSize: 20, maxScale: 3, inset: 5)
+check(stretched.start > 0, "pointer near the start: bar grows at the start")
+check(stretched.end > 0, "far end grows too (every icon past the pointer is pushed out)")
+
 // MARK: PinnedList
 check(PinnedList(paths: ["a", "b", "a", "c"]).paths == ["a", "b", "c"], "duplicates dropped, order kept")
 
