@@ -1,0 +1,49 @@
+import AppKit
+
+/// Constants shared with non-isolated drag-and-drop callbacks.
+enum DockTokens {
+    static let spacerPrefix = "spacer:"
+    static let dragPrefix = "lazydock-item:"
+}
+
+enum DockItemKind: Equatable {
+    case app, folder, spacer, minimizedWindow, trash
+}
+
+/// One window of a running app, as listed in the app's right-click menu.
+struct WindowInfo: Identifiable, Equatable {
+    let id: String
+    let title: String
+    let minimized: Bool
+}
+
+/// One tile in the dock. `id` is the bundle/folder path for apps and folders,
+/// the spacer token for spacers, and a window key for minimized windows.
+struct DockItem: Identifiable, Equatable {
+    let id: String
+    let kind: DockItemKind
+    var path = ""
+    var name = ""
+    var pinned = false
+    var pid: pid_t?
+    var isActive = false
+    var isHidden = false
+    var isLaunching = false
+    var badge: String?
+    var windows: [WindowInfo] = []
+
+    var url: URL { URL(fileURLWithPath: path) }
+    var isRunning: Bool { pid != nil }
+    var canBeDragged: Bool { kind == .app || kind == .folder || kind == .spacer }
+
+    static let trash = DockItem(id: "trash", kind: .trash, name: "Trash")
+}
+
+/// Everything the dock shows, in native order:
+/// pinned | running (not pinned) | separator | minimized windows | Trash.
+struct DockSnapshot: Equatable {
+    var pinned: [DockItem] = []
+    var running: [DockItem] = []
+    var minimized: [DockItem] = []
+    var trashFull = false
+}
