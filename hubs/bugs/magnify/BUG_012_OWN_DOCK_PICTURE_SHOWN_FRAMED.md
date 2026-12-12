@@ -24,3 +24,9 @@ progress bars. Only the static artwork can be matched; live drawing cannot (LIMI
 
 ## Guard
 The option is per app and off by default, so ordinary apps keep Apple's framed icon.
+
+## Live pictures (2026-12-12)
+One app draws a live picture (a level that follows CPU load) that is not in its icon file, so
+the per-app option could not match it. Fixed with the live picture folder (`PictureFolder.swift`,
+LIMIT_04): the app also saves each redraw as `<bundle id>.png`. Readback: after the app was
+changed to write the file, LazyDock showed the live picture; the user confirmed it.
