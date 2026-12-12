@@ -59,4 +59,5 @@ src/Core     pure logic (geometry, pinned list), no AppKit
 src/Checks   check runner for Core: swift run LazyDockChecks
 src/App      Main (app + menu), Model, Panel (window + placement), System (Accessibility, Dock), View
 src/scripts  build_app.sh
+hubs/        every bug, failure, lesson and macOS limit, by family (see hubs/README.md)
 ```

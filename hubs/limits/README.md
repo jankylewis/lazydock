@@ -1,0 +1,24 @@
+# Limits: what macOS does not allow
+
+| Id       | Limit                                                       |
+|----------|-------------------------------------------------------------|
+| LIMIT_01 | Apple's Dock cannot be turned off; LazyDock hides it        |
+| LIMIT_02 | Mission Control always shows Apple's Dock, even when hidden |
+| LIMIT_03 | Apps' own Dock extras cannot reach a third-party dock       |
+
+Next id: LIMIT_04.
+
+## LIMIT_01: Apple's Dock cannot be turned off
+The Dock process also runs Mission Control, Spaces, Launchpad and window minimizing, and macOS
+restarts it within a second if it quits. Stopping it needs System Integrity Protection off and
+breaks those features. LazyDock also reads badges and minimized windows from it. So LazyDock
+hides it: auto-hide with a 1000-second delay, given back on quit (BUG_010).
+
+## LIMIT_02: Mission Control always shows Apple's Dock
+Seen 2026-12-12: with auto-hide on and the long delay in place, Mission Control still showed
+Apple's Dock. No setting changes this. The smallest Dock size (16 pt) is the most that can be done.
+
+## LIMIT_03: Apps' own Dock extras cannot reach a third-party dock
+Apps draw these only into Apple's Dock, through private interfaces: the genie animation target
+(windows still fly to the hidden Apple Dock), live icons (calendar date, progress bars), an
+app's own dock menu items, the attention bounce, Assign to Desktop, Show All Windows.
