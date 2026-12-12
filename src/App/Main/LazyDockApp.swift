@@ -33,6 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.controller = controller
         controller.show()
         SystemDock.launch()
+        PictureFolder.create()
         stopOnSignals()
         // Badges and window lists come from Accessibility; ask once, the dock works without it.
         if !AXBridge.isTrusted { AXBridge.requestTrust() }

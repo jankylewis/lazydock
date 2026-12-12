@@ -10,12 +10,17 @@ import AppKit
 /// LazyDock checks the file's date every second and redraws when it changes. The picture is
 /// used only while the app runs; after it quits, the app's normal icon is shown again.
 /// Write the file atomically (to a temporary name, then rename) so a half-written PNG is never read.
+/// LazyDock creates the folder at launch, so an app can write only when LazyDock is installed.
 @MainActor
 enum PictureFolder {
     static let folder = FileManager.default.homeDirectoryForCurrentUser
         .appendingPathComponent("Library/Application Support/LazyDock/Pictures", isDirectory: true)
 
     private static var bundleIDs: [String: String] = [:]
+
+    static func create() {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    }
 
     /// The picture file for the app at `path`, whether or not it exists.
     static func file(forApp path: String) -> URL? {

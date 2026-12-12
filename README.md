@@ -57,7 +57,8 @@ your previous setting exactly.
 macOS gives an app's runtime Dock picture only to Apple's Dock. An app can also save it as
 `~/Library/Application Support/LazyDock/Pictures/<bundle id>.png` (write to a temporary name,
 then rename). LazyDock checks every second, shows it while the app runs, and goes back to the
-normal icon when the app quits or the file is removed.
+normal icon when the app quits or the file is removed. LazyDock creates the folder at launch,
+so an app can write only when the folder exists.
 
 ## Layout
 
