@@ -5,8 +5,9 @@
 | LIMIT_01 | Apple's Dock cannot be turned off; LazyDock hides it        |
 | LIMIT_02 | Mission Control always shows Apple's Dock, even when hidden |
 | LIMIT_03 | Apps' own Dock extras cannot reach a third-party dock       |
+| LIMIT_04 | An app's runtime Dock picture cannot be read by another app |
 
-Next id: LIMIT_04.
+Next id: LIMIT_05.
 
 ## LIMIT_01: Apple's Dock cannot be turned off
 The Dock process also runs Mission Control, Spaces, Launchpad and window minimizing, and macOS
@@ -22,3 +23,7 @@ Apple's Dock. No setting changes this. The smallest Dock size (16 pt) is the mos
 Apps draw these only into Apple's Dock, through private interfaces: the genie animation target
 (windows still fly to the hidden Apple Dock), live icons (calendar date, progress bars), an
 app's own dock menu items, the attention bounce, Assign to Desktop, Show All Windows.
+
+## LIMIT_04: An app's runtime Dock picture cannot be read by another app
+An app may replace its Dock picture while running. Only Apple's Dock receives it; other apps get
+the framed file icon. LazyDock offers a per-app option to use the app's raw icon artwork (BUG_012).

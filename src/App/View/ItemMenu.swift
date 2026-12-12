@@ -38,6 +38,9 @@ struct ItemMenu: View {
                 Button("Keep in Dock") { model.pin(item) }
             }
             Button("Show in Finder") { model.reveal(item) }
+            Button((model.ownPictureApps.contains(item.path) ? "✓ " : "") + "Use App's Own Picture (No Frame)") {
+                model.toggleOwnPicture(item)
+            }
             if item.pinned {
                 Divider()
                 Button(model.vertical ? "Move Up" : "Move Left") { model.move(item, by: -1) }

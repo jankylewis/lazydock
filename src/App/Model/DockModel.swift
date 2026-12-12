@@ -15,6 +15,10 @@ final class DockModel: ObservableObject {
     /// Size of the icon under the pointer while magnifying (Apple's "largesize").
     @Published var largeSize: Double { didSet { defaults.set(largeSize, forKey: Key.largeSize) } }
     @Published var showIndicators: Bool { didSet { defaults.set(showIndicators, forKey: Key.showIndicators) } }
+    /// Apps shown with their own unframed picture (see `DockActions.icon(for:)`).
+    @Published var ownPictureApps: Set<String> {
+        didSet { defaults.set(Array(ownPictureApps).sorted(), forKey: Key.ownPictureApps); icons = [:] }
+    }
 
     static let maxLargeSize: Double = 256
 
@@ -36,6 +40,7 @@ final class DockModel: ObservableObject {
         static let pinned = "pinnedItems", vertical = "vertical", locked = "locked"
         static let iconSize = "iconSize", magnify = "magnify", largeSize = "largeSize"
         static let showIndicators = "showIndicators", imported = "importedNativeDockLayout"
+        static let ownPictureApps = "ownPictureApps"
     }
 
     /// Scale of the icon right under the pointer.
@@ -68,6 +73,7 @@ final class DockModel: ObservableObject {
         magnify = defaults.object(forKey: Key.magnify) as? Bool ?? true
         largeSize = defaults.object(forKey: Key.largeSize) as? Double ?? 64
         showIndicators = defaults.object(forKey: Key.showIndicators) as? Bool ?? true
+        ownPictureApps = Set(defaults.stringArray(forKey: Key.ownPictureApps) ?? [])
         let center = NSWorkspace.shared.notificationCenter
         let names = [
             NSWorkspace.willLaunchApplicationNotification, NSWorkspace.didLaunchApplicationNotification,

@@ -2,6 +2,9 @@
 
 Found: 2026-12-12, user screenshot   Fixed: 6f688ee   Status: fixed
 
+Correction (2026-12-12): the fix made LazyDock consistent (framed at every size), but the user's
+real complaint was that these apps look different from Apple's Dock. That is BUG_012.
+
 ## Seen
 At rest, apps with custom pixel-art icons showed framed icons like Apple's Dock. Magnified, the
 same apps showed loose, unframed artwork, larger than the frame.

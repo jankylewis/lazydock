@@ -85,7 +85,8 @@ struct ItemTile: View {
         appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .systemGreen : .systemYellow
     }
 
-    private var dotSize: Double { min(4, max(2.5, size * 0.13)) }
+    /// 40 % bigger than Apple's dot (5 -> 7), at the user's request.
+    private var dotSize: Double { min(5.6, max(3.5, size * 0.18)) }
 
     /// Drawn at the magnified size and scaled down, so a magnified icon stays sharp.
     private var icon: some View {

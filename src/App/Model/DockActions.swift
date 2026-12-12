@@ -9,9 +9,23 @@ extension DockModel {
             return NSImage(systemSymbolName: "macwindow", accessibilityDescription: item.name) ?? NSImage()
         }
         if let cached = icons[item.path] { return cached }
-        let image = Self.flattened(NSWorkspace.shared.icon(forFile: item.path))
+        let own = ownPictureApps.contains(item.path) ? Self.ownPicture(of: item.path) : nil
+        let image = Self.flattened(own ?? NSWorkspace.shared.icon(forFile: item.path))
         icons[item.path] = image
         return image
+    }
+
+    /// An app that sets its own Dock picture while it runs (`applicationIconImage`) shows it
+    /// unframed in Apple's Dock. macOS gives other apps only the framed file icon, so for apps the
+    /// user marks, LazyDock reads the artwork straight from the app's icon file instead.
+    private static func ownPicture(of path: String) -> NSImage? {
+        guard let name = Bundle(path: path)?.object(forInfoDictionaryKey: "CFBundleIconFile") as? String else { return nil }
+        let file = name.hasSuffix(".icns") ? name : name + ".icns"
+        return NSImage(contentsOf: URL(fileURLWithPath: path).appendingPathComponent("Contents/Resources/\(file)"))
+    }
+
+    func toggleOwnPicture(_ item: DockItem) {
+        if ownPictureApps.contains(item.path) { ownPictureApps.remove(item.path) } else { ownPictureApps.insert(item.path) }
     }
 
     /// The icon as Apple's Dock shows it, as one fixed 512-pixel picture.
