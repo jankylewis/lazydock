@@ -27,3 +27,7 @@ app's own dock menu items, the attention bounce, Assign to Desktop, Show All Win
 ## LIMIT_04: An app's runtime Dock picture cannot be read by another app
 An app may replace its Dock picture while running. Only Apple's Dock receives it; other apps get
 the framed file icon. LazyDock offers a per-app option to use the app's raw icon artwork (BUG_012).
+Live pictures (redrawn while the app runs, for example a level that follows CPU load) cannot be
+matched from the icon file either. Tried 2026-12-12: capturing Apple's hidden Dock window by its
+window id returns an empty, fully transparent image, so the picture cannot be copied from there.
+The only way left is for the app itself to also write its picture where LazyDock can read it.
