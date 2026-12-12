@@ -8,6 +8,6 @@ Build, signing, tool and git failures: things that broke the work, not the app.
 | FAIL_002 | `toolchain/` | SwiftUI `@State` macro plugin missing                       | worked around |
 | FAIL_003 | `signing/`   | Every rebuild lost the Accessibility permission             | fixed         |
 | FAIL_004 | `git/`       | First push refused (403): wrong GitHub account active       | fixed         |
-| FAIL_005 | `install/`   | Reinstalling a companion app wiped features never committed | open          |
+| FAIL_005 | `install/`   | Reinstalling a companion app wiped features never committed | fixed         |
 
 Next id: FAIL_006.
