@@ -75,9 +75,14 @@ struct ItemTile: View {
 
     private var runningDot: some View {
         Circle()
-            .fill(.white.opacity(0.75))
+            .fill(Color(nsColor: Self.dotColor))
             .frame(width: dotSize, height: dotSize)
             .opacity(model.showIndicators && item.isRunning && item.kind == .app ? 1 : 0)
+    }
+
+    /// Running-app dot: yellow in Light Mode, green in Dark Mode (follows the system appearance).
+    private static let dotColor = NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .systemGreen : .systemYellow
     }
 
     private var dotSize: Double { min(4, max(2.5, size * 0.13)) }

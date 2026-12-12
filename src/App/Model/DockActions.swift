@@ -9,9 +9,19 @@ extension DockModel {
             return NSImage(systemSymbolName: "macwindow", accessibilityDescription: item.name) ?? NSImage()
         }
         if let cached = icons[item.path] { return cached }
-        let image = NSWorkspace.shared.icon(forFile: item.path)
+        let image = Self.flattened(NSWorkspace.shared.icon(forFile: item.path))
         icons[item.path] = image
         return image
+    }
+
+    /// The icon as Apple's Dock shows it, as one fixed 512-pixel picture.
+    /// Drawn straight into SwiftUI, an app icon is fetched again at each size: magnified,
+    /// some apps then came out as their raw, unframed artwork instead of the framed icon.
+    private static func flattened(_ icon: NSImage) -> NSImage {
+        let pixels = 512
+        var rect = NSRect(x: 0, y: 0, width: pixels, height: pixels)
+        guard let picture = icon.cgImage(forProposedRect: &rect, context: nil, hints: nil) else { return icon }
+        return NSImage(cgImage: picture, size: NSSize(width: pixels / 2, height: pixels / 2))
     }
 
     func runningApp(_ item: DockItem) -> NSRunningApplication? {
