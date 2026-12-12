@@ -30,4 +30,6 @@ the framed file icon. LazyDock offers a per-app option to use the app's raw icon
 Live pictures (redrawn while the app runs, for example a level that follows CPU load) cannot be
 matched from the icon file either. Tried 2026-12-12: capturing Apple's hidden Dock window by its
 window id returns an empty, fully transparent image, so the picture cannot be copied from there.
-The only way left is for the app itself to also write its picture where LazyDock can read it.
+The only way left is for the app itself to also write its picture where LazyDock can read it:
+the live picture folder (`src/App/System/PictureFolder.swift`). Readback: a test PNG for
+Terminal showed within 3 s and went away when the file was removed.

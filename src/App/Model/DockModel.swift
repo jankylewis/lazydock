@@ -31,6 +31,10 @@ final class DockModel: ObservableObject {
     /// Minimized-window tile id -> the matching tile of Apple's Dock.
     var minimizedRefs: [String: AXUIElement] = [:]
     var icons: [String: NSImage] = [:]
+    /// App path -> date of its live picture in `PictureFolder` (only while the app runs).
+    var pictureStamps: [String: Date] = [:]
+    /// Bumped when a live picture changes, so the dock redraws though the snapshot did not.
+    @Published private(set) var pictureVersion = 0
     /// Which corner stays fixed when the dock changes size (the opposite one while corner-resizing).
     var resizeAnchor: DockCorner = .topLeft
     private var observers: [NSObjectProtocol] = []
@@ -160,6 +164,20 @@ final class DockModel: ObservableObject {
         minimizedRefs = minimized
         next.trashFull = Trash.isFull
         if next != snapshot { snapshot = next }
+        refreshPictures(next)
+    }
+
+    /// Notices new, changed or removed live pictures of running apps (see `PictureFolder`).
+    private func refreshPictures(_ snapshot: DockSnapshot) {
+        var changed = false
+        for item in snapshot.pinned + snapshot.running where item.kind == .app {
+            let stamp = item.isRunning ? PictureFolder.stamp(forApp: item.path) : nil
+            guard stamp != pictureStamps[item.path] else { continue }
+            pictureStamps[item.path] = stamp
+            icons[item.path] = nil
+            changed = true
+        }
+        if changed { pictureVersion += 1 }
     }
 
     /// Apps that show in a dock: regular apps with a bundle, oldest launch first, not LazyDock itself.

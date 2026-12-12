@@ -9,7 +9,9 @@ extension DockModel {
             return NSImage(systemSymbolName: "macwindow", accessibilityDescription: item.name) ?? NSImage()
         }
         if let cached = icons[item.path] { return cached }
-        let own = ownPictureApps.contains(item.path) ? Self.ownPicture(of: item.path) : nil
+        // A live picture the app saved for LazyDock comes first, then the user's own-picture choice.
+        let live = pictureStamps[item.path] != nil ? PictureFolder.picture(forApp: item.path) : nil
+        let own = live ?? (ownPictureApps.contains(item.path) ? Self.ownPicture(of: item.path) : nil)
         let image = Self.flattened(own ?? NSWorkspace.shared.icon(forFile: item.path))
         icons[item.path] = image
         return image
