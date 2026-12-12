@@ -32,7 +32,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.statusMenu = statusMenu
         self.controller = controller
         controller.show()
+        SystemDock.launch()
+        stopOnSignals()
         // Badges and window lists come from Accessibility; ask once, the dock works without it.
         if !AXBridge.isTrusted { AXBridge.requestTrust() }
+    }
+
+    /// Quit, log out and shut down: give Apple's Dock its own settings back.
+    func applicationWillTerminate(_ notification: Notification) {
+        SystemDock.quit()
+    }
+
+    /// `kill` / `pkill` (and the installer) send SIGTERM; quit cleanly so the Dock is put back.
+    private var signalSources: [DispatchSourceSignal] = []
+
+    private func stopOnSignals() {
+        for code in [SIGTERM, SIGINT, SIGHUP] {
+            signal(code, SIG_IGN)
+            let source = DispatchSource.makeSignalSource(signal: code, queue: .main)
+            source.setEventHandler { NSApp.terminate(nil) }
+            source.resume()
+            signalSources.append(source)
+        }
     }
 }
