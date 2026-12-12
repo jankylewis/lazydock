@@ -28,6 +28,17 @@ public struct PinnedList: Equatable, Sendable {
         paths.insert(path, at: index)
     }
 
+    /// A tile dragged inside the dock and let go: before `target` when it is pinned,
+    /// otherwise at the end of the pinned part (pinning it if needed).
+    public mutating func drop(_ path: String, before target: String?) {
+        if let target, path != target, contains(target) {
+            place(path, before: target)
+        } else if target != path {
+            paths.removeAll { $0 == path }
+            paths.append(path)
+        }
+    }
+
     /// Insert `token` right after `anchor`, or at the end when `anchor` is nil or not pinned.
     public mutating func insert(_ token: String, after anchor: String?) {
         guard !contains(token) else { return }

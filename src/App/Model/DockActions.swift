@@ -77,26 +77,28 @@ extension DockModel {
 
     /// A tile dragged onto another tile lands before it (and gets pinned).
     /// Dropped on an unpinned tile or the dock background, it is pinned at the end.
-    func reorder(_ draggedID: String, before target: DockItem?) {
-        guard draggedID != target?.id else { return }
+    /// A tile dragged inside the dock and let go before `target` (nil = past the last tile).
+    func dropTile(_ item: DockItem, before target: DockItem?) {
+        // A running app moved among running apps stays unpinned; into the pinned part, it is kept.
+        guard item.pinned || target?.pinned == true else { return }
         var list = pinned
-        if let target, list.contains(target.id) {
-            list.place(draggedID, before: target.id)
-        } else {
-            list.pin(draggedID)
-        }
+        list.drop(item.id, before: target?.id)
         pinned = list
+    }
+
+    /// A tile let go away from the dock is removed, as on Apple's Dock.
+    /// A running app stays in the dock as a running app; Finder cannot be removed.
+    func dragOff(_ item: DockItem) {
+        guard item.pinned, !PinnedList.defaultPaths.contains(item.id) else { return }
+        unpin(item)
     }
 
     // MARK: Drops
 
     /// Files on an app open with it, on the Trash are trashed, on a folder go into it,
-    /// anywhere else are pinned. A dragged tile is reordered.
+    /// anywhere else are pinned. (Tiles are moved by `dropTile`, never by a system drag.)
     func handleDrop(_ providers: [NSItemProvider], on target: DockItem?) -> Bool {
-        if DropLoader.fileURLs(providers, completion: { [weak self] urls in self?.dropFiles(urls, on: target) }) {
-            return true
-        }
-        return DropLoader.dockItemID(providers) { [weak self] id in self?.reorder(id, before: target) }
+        DropLoader.fileURLs(providers) { [weak self] urls in self?.dropFiles(urls, on: target) }
     }
 
     private func dropFiles(_ urls: [URL], on target: DockItem?) {

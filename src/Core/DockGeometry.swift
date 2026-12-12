@@ -150,4 +150,11 @@ extension DockGeometry {
         let end = max(0, edge(last, 1) + inset - length)
         return (start, end)
     }
+
+    /// A tile let go this far outside the bar is removed, as on Apple's Dock.
+    /// `along` / `across` are the pointer in bar coordinates; `margin` is how far out counts.
+    public static func isDraggedOff(along: Double, across: Double, length: Double,
+                                    thickness: Double, margin: Double) -> Bool {
+        along < -margin || along > length + margin || across < -margin || across > thickness + margin
+    }
 }

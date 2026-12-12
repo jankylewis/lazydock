@@ -9,6 +9,8 @@ struct ItemTile: View {
     let center: Double
     @ObservedObject var model: DockModel
     @ObservedObject var hover: DockHover
+    /// Called when a dragged tile is let go, with the pointer in bar coordinates.
+    let onDragEnd: (DockItem, CGPoint) -> Void
     @StateObject private var ui = TileState()
 
     private var size: Double { model.iconSize }
@@ -28,9 +30,13 @@ struct ItemTile: View {
 
     var body: some View {
         let vertical = model.vertical
+        // A dragged tile follows the pointer only, not the magnification wave.
+        let shift = ui.dragOffset == .zero ? shift : 0
         return content
             .offset(x: vertical ? 0 : shift, y: vertical ? shift : 0)
-            .zIndex(scale)
+            .offset(ui.dragOffset)
+            .opacity(ui.dragOffset == .zero ? 1 : 0.8)
+            .zIndex(ui.dragOffset == .zero ? scale : 1000)
             .onChange(of: item.isLaunching, initial: true) { _, launching in
                 if launching {
                     withAnimation(.easeInOut(duration: 0.32).repeatForever(autoreverses: true)) { ui.bouncing = true }
@@ -48,8 +54,8 @@ struct ItemTile: View {
             .help(item.name)
             .onTapGesture { model.activate(item, modifiers: NSEvent.modifierFlags) }
             .contextMenu { ItemMenu(item: item, model: model) }
-            .onDrop(of: [.fileURL, DockTokens.dragType], isTargeted: $ui.dropTargeted) { model.handleDrop($0, on: item) }
-            .modifier(DragSource(item: item))
+            .onDrop(of: [.fileURL], isTargeted: $ui.dropTargeted) { model.handleDrop($0, on: item) }
+            .modifier(TileDrag(item: item, hover: hover, ui: ui, onDragEnd: onDragEnd))
     }
 
     @ViewBuilder private var content: some View {
@@ -113,6 +119,8 @@ struct ItemTile: View {
 final class TileState: ObservableObject {
     @Published var bouncing = false
     @Published var dropTargeted = false
+    /// How far the tile has been dragged from its place (zero when not dragged).
+    @Published var dragOffset: CGSize = .zero
 }
 
 /// Red count bubble, as on Apple's Dock.
@@ -132,21 +140,27 @@ struct BadgeView: View {
     }
 }
 
-/// Apps, folders and spacers can be dragged to a new place in the dock.
-private struct DragSource: ViewModifier {
+/// Apps, folders and spacers can be dragged to a new place in the dock, or off it.
+/// A gesture inside the dock, not a system drag: nothing can land in Finder as a file.
+private struct TileDrag: ViewModifier {
     let item: DockItem
+    @ObservedObject var hover: DockHover
+    @ObservedObject var ui: TileState
+    let onDragEnd: (DockItem, CGPoint) -> Void
 
     func body(content: Content) -> some View {
         if item.canBeDragged {
-            content.onDrag {
-                let provider = NSItemProvider()
-                let payload = Data((DockTokens.dragPrefix + item.id).utf8)
-                provider.registerDataRepresentation(forTypeIdentifier: DockTokens.dragType.identifier, visibility: .ownProcess) { done in
-                    done(payload, nil)
-                    return nil
-                }
-                return provider
-            }
+            content.gesture(
+                DragGesture(minimumDistance: 4, coordinateSpace: .named(DockView.barSpace))
+                    .onChanged { value in
+                        ui.dragOffset = value.translation
+                        hover.location = value.location
+                    }
+                    .onEnded { value in
+                        ui.dragOffset = .zero
+                        onDragEnd(item, value.location)
+                    }
+            )
         } else {
             content
         }

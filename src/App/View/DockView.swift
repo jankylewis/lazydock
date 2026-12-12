@@ -8,6 +8,9 @@ struct DockView: View {
     @ObservedObject var hover: DockHover
     let settingsMenu: () -> NSMenu
 
+    /// Coordinates of the visible bar (top-left origin), shared with PanelController's pointer.
+    static let barSpace = "LazyDockBar"
+
     private var size: Double { model.iconSize }
     private var cornerRadius: Double { max(10, size * 0.6) }
     private var inset: Double { max(5, size * 0.35) }
@@ -62,6 +65,7 @@ struct DockView: View {
             tile(.trash, centers)
         }
         .padding(inset)
+        .coordinateSpace(name: Self.barSpace)
         .background {
             ZStack {
                 DockBackground(cornerRadius: cornerRadius)
@@ -74,7 +78,7 @@ struct DockView: View {
         .overlay(alignment: model.vertical ? .top : .leading) { grip.offset(x: model.vertical ? 0 : -stretch.start,
                                                                              y: model.vertical ? -stretch.start : 0) }
         .overlay { cornerHandles }
-        .onDrop(of: [.fileURL, DockTokens.dragType], isTargeted: nil) { model.handleDrop($0, on: nil) }
+        .onDrop(of: [.fileURL], isTargeted: nil) { model.handleDrop($0, on: nil) }
         // See-through room for magnified icons; the pointer is tracked by PanelController.
         .padding(model.vertical ? .trailing : .top, model.outerRoom)
         .padding(model.vertical ? .vertical : .horizontal, axisRoom)
@@ -82,7 +86,24 @@ struct DockView: View {
     }
 
     private func tile(_ item: DockItem, _ centers: [String: Double]) -> some View {
-        ItemTile(item: item, center: centers[item.id] ?? 0, model: model, hover: hover)
+        ItemTile(item: item, center: centers[item.id] ?? 0, model: model, hover: hover) { dragged, point in
+            endDrag(dragged, at: point, centers)
+        }
+    }
+
+    /// A dragged tile let go: far from the bar removes it, otherwise it moves before the
+    /// first tile whose centre is past the pointer (or to the end of the pinned part).
+    private func endDrag(_ item: DockItem, at point: CGPoint, _ centers: [String: Double]) {
+        let along = model.vertical ? point.y : point.x
+        let across = model.vertical ? point.x : point.y
+        if DockGeometry.isDraggedOff(along: along, across: across, length: restingLength(centers),
+                                     thickness: size + 2 * inset, margin: size) {
+            hover.location = nil
+            model.dragOff(item)
+            return
+        }
+        let order = (model.snapshot.pinned + model.snapshot.running).filter { $0.id != item.id }
+        model.dropTile(item, before: order.first { (centers[$0.id] ?? 0) > along })
     }
 
     /// Move hint, shown only while the pointer is over the dock (Apple's Dock shows none at rest).

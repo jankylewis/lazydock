@@ -74,7 +74,7 @@ enum FolderDrop {
     }
 }
 
-/// Reads dropped file URLs or a dragged dock tile from drag-and-drop providers.
+/// Reads dropped file URLs from drag-and-drop providers.
 enum DropLoader {
     static func fileURLs(_ providers: [NSItemProvider], completion: @escaping @MainActor ([URL]) -> Void) -> Bool {
         let files = providers.filter { $0.hasItemConformingToTypeIdentifier("public.file-url") }
@@ -90,18 +90,6 @@ enum DropLoader {
             }
         }
         group.notify(queue: .main) { MainActor.assumeIsolated { completion(urls) } }
-        return true
-    }
-
-    static func dockItemID(_ providers: [NSItemProvider], completion: @escaping @MainActor (String) -> Void) -> Bool {
-        let type = DockTokens.dragType.identifier
-        guard let provider = providers.first(where: { $0.hasItemConformingToTypeIdentifier(type) }) else { return false }
-        _ = provider.loadDataRepresentation(forTypeIdentifier: type) { data, _ in
-            guard let data, let text = String(data: data, encoding: .utf8),
-                  text.hasPrefix(DockTokens.dragPrefix) else { return }
-            let id = String(text.dropFirst(DockTokens.dragPrefix.count))
-            DispatchQueue.main.async { MainActor.assumeIsolated { completion(id) } }
-        }
         return true
     }
 }
