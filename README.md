@@ -44,7 +44,7 @@ the permission survives rebuilds; with ad-hoc signing (`LAZYDOCK_SIGN_IDENTITY=-
 | Glass background, spacers, Apple's item order | yes (Liquid Glass on macOS 26+) |
 | On every Space and over full-screen apps | yes |
 | Folder stacks (fan / grid / list) | not yet: click opens the folder in Finder |
-| Drag an icon off the dock to remove it | not yet: use Options > Remove from Dock |
+| Drag an icon off the dock to remove it | yes (no puff-of-smoke animation) |
 | Recent applications section, auto-hide | not yet |
 | Genie animation into LazyDock (it still flies to Apple's hidden Dock), live icons (Calendar date, progress bars), app's own dock menu items, attention bounce, Assign to Desktop, Show All Windows | **not possible**: apps draw these only into Apple's Dock through private APIs |
 
